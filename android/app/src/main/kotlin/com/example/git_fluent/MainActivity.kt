@@ -1,0 +1,5 @@
+package com.example.git_fluent
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
