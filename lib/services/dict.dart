@@ -30,7 +30,7 @@ class Dict {
 
   Future<DictionaryResult> lookup(String term) async {
     final formated = term.trim().toLowerCase();
-    if(formated.isEmpty) {
+    if (formated.isEmpty){
       throw ArgumentError('enter a word to look up.');
     }
 
@@ -40,7 +40,7 @@ class Dict {
     if(response.statusCode == 404) {
       throw WordNotFoundException(formated);
     }
-    if(response.statusCode != 200) {
+    if(response.statusCode != 200){
       throw Exception('lookup failed (${response.statusCode}).');
     }
 
