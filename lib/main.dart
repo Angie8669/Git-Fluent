@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:git_fluent/repositories/word_repo.dart';
+import 'models/word.dart';
+import 'providers/word_provider.dart';
+import 'repositories/word_repo.dart';
+import 'services/dict.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 void main() {
-  runApp(const GitFluentApp());
+  // Whatever db you got
+  // final repository = dfjhkajsdhfakljd....
+  final WordRepository repository = MockWordRepository();
+  runApp(ChangeNotifierProvider(create: (_) => WordProvider(repository)..loadWords(),child: const GitFluentApp(),),);
 }
 
 class GitFluentApp extends StatelessWidget {
