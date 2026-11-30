@@ -95,9 +95,11 @@ Future<void> _showAddWordDialog() async {
 
   final provider = context.read<WordProvider>();
   if (provider.isLoading) return;
+
   await provider.addWord(Word(
     term: newWord['spanish']!,
-    translation: newWord['english']!,
+    translation: english,
+    translations: [english],
     language: 'es',
     createdAt: DateTime.now(),
   ));
@@ -222,22 +224,128 @@ Future<void> _editWord(Word word) async {
 
   final provider = context.read<WordProvider>();
   if (provider.isLoading) return;
-  // A changed word needs to be studied again; clear its review dates.
-  final changed = word.term != updatedWord['spanish']!.trim().toLowerCase() ||
-      word.translation != updatedWord['english']!.trim().toLowerCase();
-  if (!changed) return;
+
+
+// Normalize the updated values.
+  final newTerm = updatedWord['spanish']!.trim().toLowerCase();
+  final newTranslation = updatedWord['english']!.trim().toLowerCase();
+
+// Determine which properties have changed.
+  final termChanged = word.term != newTerm;
+  final translationChanged = word.translation != newTranslation;
+
+  if (!termChanged && !translationChanged) return;
+
   await provider.updateWord(Word(
+    // Preserve personal vocabulary ID.
     id: word.id,
-    term: updatedWord['spanish']!,
-    translation: updatedWord['english']!,
-    definition: word.definition,
+
+    // Preserve dictionary ID only if the Spanish word is unchanged.
+    dictionaryId: termChanged ? null : word.dictionaryId,
+
+    // Basic vocabulary information
+    term: newTerm,
+    translation: newTranslation,
+    translations: translationChanged || termChanged
+        ? [newTranslation]
+        : word.translations,
+
+    // Grammatical information
+    category: termChanged ? [] : word.category,
+    referring: termChanged ? [] : word.referring,
+    genderDescriptor: termChanged ? [] : word.genderDescriptor,
+
+    // Gender variations
+    masculine: termChanged ? null : word.masculine,
+    feminine: termChanged ? null : word.feminine,
+
+    // Verb conjugations
+    self: termChanged ? null : word.self,
+    otherDirect: termChanged ? null : word.otherDirect,
+    otherIndirect: termChanged ? null : word.otherIndirect,
+    selfPlural: termChanged ? null : word.selfPlural,
+    othersPlural: termChanged ? null : word.othersPlural,
+
+    // Supplementary information
+    definition: termChanged ? '' : word.definition,
     language: word.language,
-    notes: word.notes,
+    notes: termChanged ? '' : word.notes,
+
+    // Reset learning progress.
+    status: 'new',
     createdAt: word.createdAt,
+    lastReviewed: null,
+    nextReview: null,
   ));
+
   _showError(provider);
 }
 
+  void _showWordDetails(Word word) {
+    final details = <String, String?>{
+      'Word Type': word.category.join(', '),
+      'Referring': word.referring.join(', '),
+      'Gender': word.genderDescriptor.join(', '),
+      'Masculine Form': word.masculine,
+      'Feminine Form': word.feminine,
+
+      // Verb conjugations
+      'yo': word.self,
+      'tú': word.otherDirect,
+      'él / ella / usted': word.otherIndirect,
+      'nosotros / nosotras': word.selfPlural,
+      'ellos / ellas / ustedes': word.othersPlural,
+
+      // Supplementary information
+      'Definition': word.definition,
+      'Learning Status': word.status,
+    };
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(word.term),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'English Translation',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              Text(word.translation),
+
+              for (final detail in details.entries)
+                if (detail.value?.trim().isNotEmpty ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          detail.key,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(detail.value!),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
 
 
@@ -250,12 +358,37 @@ Future<void> _editWord(Word word) async {
   Widget build(BuildContext context) {
     final provider = context.watch<WordProvider>();
     final words = provider.words;
-    final filteredWords = words.where((word) {
-      final spanish = wordSearchKey(word.term);
-      final english = wordSearchKey(word.translation);
-      final query = wordSearchKey(_search);
 
-      return spanish.contains(query) || english.contains(query);
+    final query = wordSearchKey(_search);
+
+    final filteredWords = words.where((word) {
+      final searchable = <String?>[
+        word.term,
+        word.translation,
+
+        // Individual translations
+        ...word.translations,
+
+        // Grammatical information
+        ...word.category,
+        ...word.referring,
+        ...word.genderDescriptor,
+
+        // Gender variations
+        word.masculine,
+        word.feminine,
+
+        // Verb conjugations
+        word.self,
+        word.otherDirect,
+        word.otherIndirect,
+        word.selfPlural,
+        word.othersPlural,
+      ];
+
+      return searchable.whereType<String>().any(
+            (value) => wordSearchKey(value).contains(query),
+      );
     }).toList();
 
     return Scaffold(
@@ -349,6 +482,7 @@ const SizedBox(height: 12),
                   (word) => Card(
                     margin: const EdgeInsets.only(bottom: 12),
                     child: ListTile(
+                      onTap: () => _showWordDetails(word),
                       contentPadding: const EdgeInsets.all(16),
                       leading: const CircleAvatar(
                         child: Icon(Icons.translate),

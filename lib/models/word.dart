@@ -1,10 +1,33 @@
 class Word {
-  final String? id; 
+  final String? id;
+  final String? dictionaryId;
+
   final String term;
   final String translation;
+
+  // Grammatical information
+  final List<String> translations;
+  final List<String> category;
+  final List<String> referring;
+  final List<String> genderDescriptor;
+
+  // Gender variations
+  final String? masculine;
+  final String? feminine;
+
+  // Verb conjugations
+  final String? self;
+  final String? otherDirect;
+  final String? otherIndirect;
+  final String? selfPlural;
+  final String? othersPlural;
+
+  // Supplementary information
   final String definition;
   final String language;
   final String notes;
+
+  // Learning progress
   final String status; 
   final DateTime createdAt;
   final DateTime? lastReviewed;
@@ -12,27 +35,65 @@ class Word {
 
   const Word({
     this.id,
+    this.dictionaryId,
     required this.term,
+
     this.translation = '',
+    this.translations = const [],
+    this.category = const [],
+    this.referring = const [],
+    this.genderDescriptor = const [],
+
+    this.masculine,
+    this.feminine,
+
+    this.self,
+    this.otherDirect,
+    this.otherIndirect,
+    this.selfPlural,
+    this.othersPlural,
+
     this.definition = '',
-    this.language = 'en',
+    this.language = 'es',
     this.notes = '',
     this.status = 'new',
+
     required this.createdAt,
     this.lastReviewed,
     this.nextReview,
   });
 
-  factory Word.fromJson(Map<String, dynamic> json) {
+  factory Word.fromJson(Map<String, dynamic> json)
+  {
     return Word(
       id: (json['_id'] ?? json['id'])?.toString(),
+      dictionaryId: json['dictionaryId']?.toString(),
+
       term: json['term'] as String? ?? '',
       translation: json['translation'] as String? ?? '',
+
+      translations: _parseStringList(json['translations']),
+      category: _parseStringList(json['category']),
+      referring: _parseStringList(json['referring']),
+      genderDescriptor: _parseStringList(
+          json['genderDescriptor']),
+
+      masculine: json['masculine'] as String?,
+      feminine: json['feminine'] as String?,
+
+      self: json['self'] as String?,
+      otherDirect: json['otherDirect'] as String?,
+      otherIndirect: json['otherIndirect'] as String?,
+      selfPlural: json['selfPlural'] as String?,
+      othersPlural: json['othersPlural'] as String?,
+
       definition: json['definition'] as String? ?? '',
-      language: json['language'] as String? ?? 'en',
+      language: json['language'] as String? ?? 'es',
       notes: json['notes'] as String? ?? '',
       status: json['status'] as String? ?? 'new',
-      createdAt: _parseDate(json['createdAt']) ?? DateTime.now(),
+
+      createdAt: _parseDate(json['createdAt'])
+          ?? DateTime.now(),
       lastReviewed: _parseDate(json['lastReviewed']),
       nextReview: _parseDate(json['nextReview']),
     );
@@ -41,12 +102,31 @@ class Word {
   Map<String, dynamic> toJson() {
     return {
       if (id != null) 'id': id,
+      if (dictionaryId != null)
+        'dictionaryId': dictionaryId,
+
       'term': term,
       'translation': translation,
+      'translations': translations,
+      'category': category,
+      'referring': referring,
+      'genderDescriptor': genderDescriptor,
+
+      if (masculine != null) 'masculine': masculine,
+      if (feminine != null) 'feminine': feminine,
+
+      if (self != null) 'self': self,
+      if (otherDirect != null) 'otherDirect': otherDirect,
+      if (otherIndirect != null)
+        'otherIndirect': otherIndirect,
+      if (selfPlural != null) 'selfPlural': selfPlural,
+      if (othersPlural != null) 'othersPlural': othersPlural,
+
       'definition': definition,
       'language': language,
       'notes': notes,
       'status': status,
+
       'createdAt': createdAt.toIso8601String(),
       'lastReviewed': lastReviewed?.toIso8601String(),
       'nextReview': nextReview?.toIso8601String(),
@@ -55,8 +135,23 @@ class Word {
 
   Word copyWith({
     String? id,
+    String? dictionaryId,
     String? term,
     String? translation,
+    List<String>? translations,
+    List<String>? category,
+    List<String>? referring,
+    List<String>? genderDescriptor,
+
+    String? masculine,
+    String? feminine,
+
+    String? self,
+    String? otherDirect,
+    String? otherIndirect,
+    String? selfPlural,
+    String? othersPlural,
+
     String? definition,
     String? language,
     String? notes,
@@ -66,12 +161,29 @@ class Word {
   }) {
     return Word(
       id: id ?? this.id,
+      dictionaryId: dictionaryId ?? this.dictionaryId,
       term: term ?? this.term,
       translation: translation ?? this.translation,
+      translations: translations ?? this.translations,
+      category: category ?? this.category,
+      referring: referring ?? this.referring,
+      genderDescriptor:
+      genderDescriptor ?? this.genderDescriptor,
+
+      masculine: masculine ?? this.masculine,
+      feminine: feminine ?? this.feminine,
+
+      self: self ?? this.self,
+      otherDirect: otherDirect ?? this.otherDirect,
+      otherIndirect: otherIndirect ?? this.otherIndirect,
+      selfPlural: selfPlural ?? this.selfPlural,
+      othersPlural: othersPlural ?? this.othersPlural,
+
       definition: definition ?? this.definition,
       language: language ?? this.language,
       notes: notes ?? this.notes,
       status: status ?? this.status,
+
       createdAt: createdAt,
       lastReviewed: lastReviewed ?? this.lastReviewed,
       nextReview: nextReview ?? this.nextReview,
@@ -81,5 +193,16 @@ class Word {
   static DateTime? _parseDate(dynamic value) {
     if (value is String) return DateTime.tryParse(value);
     return null;
+  }
+
+  static List<String> _parseStringList(dynamic value)
+  {
+    if (value is String)
+      return [value];
+
+    if (value is List)
+      return List<String>.from(value);
+
+    return [];
   }
 }

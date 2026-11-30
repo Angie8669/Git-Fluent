@@ -38,6 +38,101 @@ class _DictionaryLookupScreenState
     ));
   }
 
+  Widget _buildDetail(String label, String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConjugations(Word word) {
+    final conjugations = <String, String?>{
+      'yo': word.self,
+      'tú': word.otherDirect,
+      'él / ella / usted': word.otherIndirect,
+      'nosotros / nosotras': word.selfPlural,
+      'ellos / ellas / ustedes': word.othersPlural,
+    };
+
+    // Only include available conjugations.
+    final available = conjugations.entries.where(
+          (entry) => entry.value?.trim().isNotEmpty ?? false,
+    ).toList();
+
+    // Hide the section if no conjugations exist.
+    if (available.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Verb Conjugations',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          Table(
+            columnWidths: const {
+              0: FlexColumnWidth(3),
+              1: FlexColumnWidth(2),
+            },
+            defaultVerticalAlignment:
+            TableCellVerticalAlignment.middle,
+            children: [
+              for (final entry in available)
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(entry.key),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        entry.value!,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+
   @override
   void dispose() {
     _controller.dispose();
@@ -130,20 +225,35 @@ class _DictionaryLookupScreenState
                           result!.translation,
                           style: const TextStyle(fontSize: 20),
                         ),
-                        const SizedBox(height: 20),
-                        const Text(
+                        _buildDetail(
                           'Word Type',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          result!.category.isEmpty
+                              ? 'Not provided'
+                              : result!.category.join(', '),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          result!.notes.isEmpty ? 'Not provided' : result!.notes,
-                          style: const TextStyle(fontSize: 16),
+                        // Referring information
+                        _buildDetail(
+                          'Referring',
+                          result!.referring.join(', '),
                         ),
+                        // Grammatical gender
+                        _buildDetail(
+                          'Gender',
+                          result!.genderDescriptor.join(', '),
+                        ),
+                        // Gender variations
+                        _buildDetail(
+                          'Masculine Form',
+                          result!.masculine,
+                        ),
+                        _buildDetail(
+                          'Feminine Form',
+                          result!.feminine,
+                        ),
+                        // Verb conjugations
+                        _buildConjugations(result!),
                         const SizedBox(height: 24),
+                        // Save to vocabulary
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(

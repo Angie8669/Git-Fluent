@@ -23,19 +23,58 @@ class WordProvider extends ChangeNotifier {
   int get masteredWords => _words.where((w) => w.status == 'mastered').length;
   double get progress => _words.isEmpty ? 0.0 : masteredWords / _words.length;
 
+  List<String> _spanishForms(Word word) {
+    return <String?>[
+      // Original word
+      word.term,
+
+      // Gender variations
+      word.masculine,
+      word.feminine,
+
+      // Verb conjugations
+      word.self,
+      word.otherDirect,
+      word.otherIndirect,
+      word.selfPlural,
+      word.othersPlural,
+    ].whereType<String>()
+        .where((value) => value.trim().isNotEmpty)
+        .toList();
+  }
+
+
   Word? lookupSpanish(String term) {
     final query = term.trim().toLowerCase();
+    if (query.isEmpty) return null;
+    // 1. Prefer an exact match with the original word.
     for (final word in _dictionary) {
-      if (word.term.toLowerCase() == query) return word;
+      if (word.term.trim().toLowerCase() == query) {
+        return word;
+      }
     }
-
-    // Prefer the exact spelling; use an accent-insensitive match only
-    // when it identifies a single dictionary entry.
+    // 2. Search gender variations and verb conjugations.
+    final exactMatches = _dictionary.where((word) {
+      return _spanishForms(word).any(
+            (form) => form.trim().toLowerCase() == query,
+      );
+    }).toList();
+    if (exactMatches.isNotEmpty) {
+      return exactMatches.length == 1
+          ? exactMatches.first
+          : null;
+    }
+    // 3. Attempt an accent-insensitive match.
     final key = wordSearchKey(query);
-    final matches = _dictionary.where((word) =>
-        wordSearchKey(word.term) == key).toList();
+    final matches = _dictionary.where((word) {
+      return _spanishForms(word).any(
+            (form) => wordSearchKey(form) == key,
+      );
+    }).toList();
+    // Only return a result if the match is unambiguous.
     return matches.length == 1 ? matches.first : null;
   }
+
 
   bool containsWord(String term) => _words.any(
       (word) => word.term.trim().toLowerCase() == term.trim().toLowerCase());

@@ -1,9 +1,9 @@
 import 'dart:convert';
-
 import 'package:shared_preferences/shared_preferences.dart';
-
 import '../models/word.dart';
 import 'word_repo.dart';
+import '../services/spanish_dictionary.dart';
+import '../services/word_text.dart';
 
 // Store vocabulary on the device using the existing repository interface.
 class LocalWordRepository implements WordRepository {
@@ -16,18 +16,43 @@ class LocalWordRepository implements WordRepository {
   Future<List<Word>> getWords() async {
     final prefs = await _preferences;
     final saved = prefs.getString(_wordsKey);
+
+
     if (saved == null) {
-      // Keep the original frontend's four starter words on first launch.
-      final now = DateTime.now();
-      final words = [
-        Word(id: '1', term: 'Hola', translation: 'Hello', language: 'es', createdAt: now),
-        Word(id: '2', term: 'Gracias', translation: 'Thank you', language: 'es', createdAt: now),
-        Word(id: '3', term: 'Libro', translation: 'Book', language: 'es', createdAt: now),
-        Word(id: '4', term: 'Casa', translation: 'House', language: 'es', createdAt: now),
+      // Load the complete Spanish dictionary.
+      final dictionary = await SpanishDictionary().loadWords();
+
+      // Define which words should be included on first launch.
+      const starterTerms = [
+        'hola',
+        'gracias',
+        'libro',
+        'casa',
       ];
+
+      final words = <Word>[];
+      // Retrieve each starter word from the dictionary.
+      for (final term in starterTerms) {
+        final dictionaryWord = dictionary.firstWhere(
+              (word) => word.term.trim().toLowerCase() == term,
+          orElse: () => throw StateError(
+            'Starter word "$term" not found in dictionary.',
+          ),
+        );
+
+        // Assign a personal vocabulary ID.
+        final savedWord = normalizeVocabularyWord(
+          dictionaryWord.copyWith(
+            id: '${words.length + 1}',
+          ),
+        );
+
+        words.add(savedWord);
+      }
       await _saveWords(words);
       return words;
     }
+
     return (jsonDecode(saved) as List)
         .map((item) => Word.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -82,5 +107,10 @@ class LocalWordRepository implements WordRepository {
     if (!await prefs.setInt(_quizKey, count)) {
       throw Exception('Could not save quiz progress.');
     }
+  }
+
+  Future<void> resetVocabulary() async {
+    final prefs = await _preferences;
+    await prefs.remove(_wordsKey);
   }
 }
