@@ -28,7 +28,10 @@ class Word {
   final String notes;
 
   // Learning progress
-  final String status; 
+  final String status;
+  final int correctCount;
+  final int incorrectCount;
+  final int correctedCount;
   final DateTime createdAt;
   final DateTime? lastReviewed;
   final DateTime? nextReview;
@@ -56,7 +59,10 @@ class Word {
     this.definition = '',
     this.language = 'es',
     this.notes = '',
-    this.status = 'new',
+    this.status = 'unfamiliar',
+    this.correctCount = 0,
+    this.incorrectCount = 0,
+    this.correctedCount = 0,
 
     required this.createdAt,
     this.lastReviewed,
@@ -90,7 +96,10 @@ class Word {
       definition: json['definition'] as String? ?? '',
       language: json['language'] as String? ?? 'es',
       notes: json['notes'] as String? ?? '',
-      status: json['status'] as String? ?? 'new',
+      status: _readStatus(json),
+      correctCount: _readCount(json['correctCount']),
+      incorrectCount: _readCount(json['incorrectCount']),
+      correctedCount: _readCount(json['correctedCount']),
 
       createdAt: _parseDate(json['createdAt'])
           ?? DateTime.now(),
@@ -126,6 +135,10 @@ class Word {
       'language': language,
       'notes': notes,
       'status': status,
+      'masteryVersion': 1,
+      'correctCount': correctCount,
+      'incorrectCount': incorrectCount,
+      'correctedCount': correctedCount,
 
       'createdAt': createdAt.toIso8601String(),
       'lastReviewed': lastReviewed?.toIso8601String(),
@@ -156,6 +169,10 @@ class Word {
     String? language,
     String? notes,
     String? status,
+    int? correctCount,
+    int? incorrectCount,
+    int? correctedCount,
+    DateTime? createdAt,
     DateTime? lastReviewed,
     DateTime? nextReview,
   }) {
@@ -183,12 +200,29 @@ class Word {
       language: language ?? this.language,
       notes: notes ?? this.notes,
       status: status ?? this.status,
+      correctCount: correctCount ?? this.correctCount,
+      incorrectCount: incorrectCount ?? this.incorrectCount,
+      correctedCount: correctedCount ?? this.correctedCount,
 
-      createdAt: createdAt,
+      createdAt: createdAt ?? this.createdAt,
       lastReviewed: lastReviewed ?? this.lastReviewed,
       nextReview: nextReview ?? this.nextReview,
     );
   }
+
+  // Existing installs used "mastered" after just one correct answer.
+  // Migrate those words to familiar, keeping their review dates.
+  static String _readStatus(Map<String, dynamic> json) {
+    final status = json['status'];
+    if (status == 'mastered' && json['masteryVersion'] == null) {
+      return 'familiar';
+    }
+    const levels = ['unfamiliar', 'learning', 'familiar', 'mastered'];
+    return levels.contains(status) ? status as String : 'unfamiliar';
+  }
+
+  static int _readCount(dynamic value) =>
+      value is int && value >= 0 ? value : 0;
 
   static DateTime? _parseDate(dynamic value) {
     if (value is String) return DateTime.tryParse(value);

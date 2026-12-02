@@ -6,9 +6,13 @@ import 'package:provider/provider.dart';
 import '../../providers/word_provider.dart';
 import '../../models/word.dart';
 import '../../services/word_text.dart';
+import '../../services/spaced_repetition.dart';
+import 'flashcard_screen.dart';
+import 'quiz_screen.dart';
 
 class VocabularyScreen extends StatefulWidget {
-  const VocabularyScreen({super.key});
+  final String? initialBin;
+  const VocabularyScreen({super.key, this.initialBin});
 
   @override
   State<VocabularyScreen> createState() => _VocabularyScreenState();
@@ -16,6 +20,7 @@ class VocabularyScreen extends StatefulWidget {
 
 class _VocabularyScreenState extends State<VocabularyScreen> {
   String _search = '';
+  late String? _bin = widget.initialBin;
 
   
 Future<void> _showAddWordDialog() async {
@@ -272,7 +277,7 @@ Future<void> _editWord(Word word) async {
     notes: termChanged ? '' : word.notes,
 
     // Reset learning progress.
-    status: 'new',
+    status: 'unfamiliar',
     createdAt: word.createdAt,
     lastReviewed: null,
     nextReview: null,
@@ -298,7 +303,14 @@ Future<void> _editWord(Word word) async {
 
       // Supplementary information
       'Definition': word.definition,
-      'Learning Status': word.status,
+      'Learning Status': SpacedRepetition.label(word.status),
+      'Recall Accuracy': word.correctCount + word.incorrectCount == 0 ? 'Not reviewed yet' : '${(100 * word.correctCount / (word.correctCount + word.incorrectCount)).round()}%',
+      'Last Review': word.lastReviewed == null ? 'Never' : MaterialLocalizations.of(context).formatMediumDate(word.lastReviewed!.toLocal()),
+      'Review Reason': SpacedRepetition.explanation(word, context.read<WordProvider>().now),
+      'Next Review': word.nextReview == null ? 'Due now' : MaterialLocalizations.of(context).formatMediumDate(word.nextReview!.toLocal()),
+      'Correct Reviews': '${word.correctCount}',
+      'Missed Reviews': '${word.incorrectCount}',
+      'Successful Quiz Corrections': '${word.correctedCount}',
     };
 
     showDialog<void>(
@@ -362,6 +374,7 @@ Future<void> _editWord(Word word) async {
     final query = wordSearchKey(_search);
 
     final filteredWords = words.where((word) {
+      if (_bin != null && word.status != _bin) return false;
       final searchable = <String?>[
         word.term,
         word.translation,
@@ -389,7 +402,10 @@ Future<void> _editWord(Word word) async {
       return searchable.whereType<String>().any(
             (value) => wordSearchKey(value).contains(query),
       );
-    }).toList();
+    }).toList()..sort((a, b) {
+      final level = SpacedRepetition.levelOf(a).compareTo(SpacedRepetition.levelOf(b));
+      return level == 0 ? a.term.compareTo(b.term) : level;
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -418,6 +434,22 @@ Future<void> _editWord(Word word) async {
               ),
               const SizedBox(height: 24),
 
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                ChoiceChip(label: Text('All (${words.length})'), selected: _bin == null,
+                  onSelected: (_) => setState(() => _bin = null)),
+                for (final bin in SpacedRepetition.levels) ChoiceChip(
+                  label: Text('${SpacedRepetition.label(bin)} (${provider.wordsInBin(bin).length})'),
+                  selected: _bin == bin, onSelected: (_) => setState(() => _bin = bin)),
+              ]),
+              if (_bin != null) Wrap(spacing: 8, children: [
+                OutlinedButton.icon(onPressed: provider.wordsInBin(_bin!).isEmpty || provider.isLoading ? null : () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => FlashcardScreen(bin: _bin))),
+                  icon: const Icon(Icons.style_outlined), label: const Text('Study this bin')),
+                OutlinedButton.icon(onPressed: provider.wordsInBin(_bin!).isEmpty || provider.isLoading ? null : () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => QuizScreen(bin: _bin))),
+                  icon: const Icon(Icons.quiz_outlined), label: const Text('Quiz this bin')),
+              ]),
+              const SizedBox(height: 12),
               // Search bar
               TextField(
                 decoration: InputDecoration(
@@ -495,10 +527,12 @@ const SizedBox(height: 12),
                         ),
                       ),
                       
-subtitle: Text(
-  word.translation,
-  style: const TextStyle(fontSize: 16),
-),
+subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Text(word.translation, style: const TextStyle(fontSize: 16)),
+  Text(SpacedRepetition.label(word.status), style: TextStyle(fontWeight: FontWeight.bold,
+    color: [Colors.blueGrey, Colors.orange.shade800, Colors.teal.shade700, Colors.green.shade800][SpacedRepetition.levelOf(word)])),
+  Text(SpacedRepetition.isDue(word, provider.now) ? 'Due today' : 'Next: ${MaterialLocalizations.of(context).formatMediumDate(word.nextReview!.toLocal())}'),
+]),
 
 trailing: Row(
   mainAxisSize: MainAxisSize.min,

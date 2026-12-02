@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/word.dart';
+import '../models/study_day.dart';
 import 'word_repo.dart';
 import '../services/spanish_dictionary.dart';
 import '../services/word_text.dart';
@@ -106,6 +107,23 @@ class LocalWordRepository implements WordRepository {
     final prefs = await _preferences;
     if (!await prefs.setInt(_quizKey, count)) {
       throw Exception('Could not save quiz progress.');
+    }
+  }
+
+  static const _activityKey = 'git_fluent.activity.v1';
+
+  Future<Map<String, StudyDay>> getActivity() async {
+    final raw = (await _preferences).getString(_activityKey);
+    if (raw == null) return {};
+    return (jsonDecode(raw) as Map<String, dynamic>).map((key, value) =>
+        MapEntry(key, StudyDay.fromJson(value as Map<String, dynamic>)));
+  }
+
+  Future<void> saveActivity(Map<String, StudyDay> days) async {
+    final prefs = await _preferences;
+    if (!await prefs.setString(_activityKey,
+        jsonEncode(days.map((key, value) => MapEntry(key, value.toJson()))))) {
+      throw Exception('Could not save study activity.');
     }
   }
 

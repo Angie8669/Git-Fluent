@@ -162,12 +162,7 @@ class _DictionaryLookupScreenState
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Look up a Spanish word to see its meaning.',
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // Word input
               TextField(
@@ -278,15 +273,6 @@ class _DictionaryLookupScreenState
                   ),
                 ),
 
-              const SizedBox(height: 16),
-              const Text(
-                'Offline dictionary using the bundled Spanish vocabulary.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
-                ),
-                textAlign: TextAlign.center,
-              ),
             ],
           ),
         ),

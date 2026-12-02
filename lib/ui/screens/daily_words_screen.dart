@@ -30,13 +30,18 @@ class DailyWordsScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Discover new vocabulary to expand your knowledge.',
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
+              OutlinedButton.icon(
+                onPressed: provider.isLoading || !provider.canRefreshDailyWords
+                    ? null : provider.refreshDailyWords,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Get New Words'),
+              ),
+              const SizedBox(height: 12),
+              if (dailyWords.isEmpty) const Text('No recommendations available.'),
+              if (dailyWords.isNotEmpty && !provider.canRefreshDailyWords)
+                const Text('No other batches with unsaved words right now.'),
               // Daily vocabulary list
               for (int i = 0; i < dailyWords.length; i++)
                 Card(
@@ -72,15 +77,6 @@ class DailyWordsScreen extends StatelessWidget {
                   ),
                 ),
 
-              const SizedBox(height: 20),
-              const Text(
-                'Recommendations change each day. Tap the bookmark to save a word.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
-                ),
-              ),
             ],
           ),
         ),
