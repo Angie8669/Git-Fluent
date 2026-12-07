@@ -2,24 +2,25 @@
 import 'dictionary_lookup_screen.dart';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/word_provider.dart';
+import '../../models/word.dart';
+import '../../services/word_text.dart';
+import '../../services/spaced_repetition.dart';
+import 'flashcard_screen.dart';
+import 'quiz_screen.dart';
 
 class VocabularyScreen extends StatefulWidget {
-  const VocabularyScreen({super.key});
+  final String? initialBin;
+  const VocabularyScreen({super.key, this.initialBin});
 
   @override
   State<VocabularyScreen> createState() => _VocabularyScreenState();
 }
 
 class _VocabularyScreenState extends State<VocabularyScreen> {
-  // Temporary sample words for UI testing.
-  final List<Map<String, String>> _words = [
-    {'spanish': 'Hola', 'english': 'Hello'},
-    {'spanish': 'Gracias', 'english': 'Thank you'},
-    {'spanish': 'Libro', 'english': 'Book'},
-    {'spanish': 'Casa', 'english': 'House'},
-  ];
-
   String _search = '';
+  late String? _bin = widget.initialBin;
 
   
 Future<void> _showAddWordDialog() async {
@@ -97,21 +98,29 @@ Future<void> _showAddWordDialog() async {
 
   if (!mounted || newWord == null) return;
 
-  setState(() {
-    _words.insert(0, newWord);
-  });
+  final provider = context.read<WordProvider>();
+  if (provider.isLoading) return;
+
+  await provider.addWord(Word(
+    term: newWord['spanish']!,
+    translation: english,
+    translations: [english],
+    language: 'es',
+    createdAt: DateTime.now(),
+  ));
+  _showError(provider);
 }
 
 
 
-Future<void> _deleteWord(Map<String, String> word) async {
+Future<void> _deleteWord(Word word) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
       return AlertDialog(
         title: const Text('Delete Word?'),
         content: Text(
-          'Remove "${word['spanish']}" from your vocabulary?',
+          'Remove "${word.term}" from your vocabulary?',
         ),
         actions: [
           TextButton(
@@ -133,16 +142,17 @@ Future<void> _deleteWord(Map<String, String> word) async {
 
   if (!mounted || confirmed != true) return;
 
-  setState(() {
-    _words.remove(word);
-  });
+  final provider = context.read<WordProvider>();
+  if (provider.isLoading) return;
+  await provider.deleteWord(word.id!);
+  _showError(provider);
 }
 
 
 
-Future<void> _editWord(Map<String, String> word) async {
-  String spanish = word['spanish'] ?? '';
-  String english = word['english'] ?? '';
+Future<void> _editWord(Word word) async {
+  String spanish = word.term;
+  String english = word.translation;
 
   final formKey = GlobalKey<FormState>();
 
@@ -217,24 +227,185 @@ Future<void> _editWord(Map<String, String> word) async {
 
   if (!mounted || updatedWord == null) return;
 
-  setState(() {
-    word['spanish'] = updatedWord['spanish']!;
-    word['english'] = updatedWord['english']!;
-  });
+  final provider = context.read<WordProvider>();
+  if (provider.isLoading) return;
+
+
+// Normalize the updated values.
+  final newTerm = updatedWord['spanish']!.trim().toLowerCase();
+  final newTranslation = updatedWord['english']!.trim().toLowerCase();
+
+// Determine which properties have changed.
+  final termChanged = word.term != newTerm;
+  final translationChanged = word.translation != newTranslation;
+
+  if (!termChanged && !translationChanged) return;
+
+  await provider.updateWord(Word(
+    // Preserve personal vocabulary ID.
+    id: word.id,
+
+    // Preserve dictionary ID only if the Spanish word is unchanged.
+    dictionaryId: termChanged ? null : word.dictionaryId,
+
+    // Basic vocabulary information
+    term: newTerm,
+    translation: newTranslation,
+    translations: translationChanged || termChanged
+        ? [newTranslation]
+        : word.translations,
+
+    // Grammatical information
+    category: termChanged ? [] : word.category,
+    referring: termChanged ? [] : word.referring,
+    genderDescriptor: termChanged ? [] : word.genderDescriptor,
+
+    // Gender variations
+    masculine: termChanged ? null : word.masculine,
+    feminine: termChanged ? null : word.feminine,
+
+    // Verb conjugations
+    self: termChanged ? null : word.self,
+    otherDirect: termChanged ? null : word.otherDirect,
+    otherIndirect: termChanged ? null : word.otherIndirect,
+    selfPlural: termChanged ? null : word.selfPlural,
+    othersPlural: termChanged ? null : word.othersPlural,
+
+    // Supplementary information
+    definition: termChanged ? '' : word.definition,
+    language: word.language,
+    notes: termChanged ? '' : word.notes,
+
+    // Reset learning progress.
+    status: 'unfamiliar',
+    createdAt: word.createdAt,
+    lastReviewed: null,
+    nextReview: null,
+  ));
+
+  _showError(provider);
 }
 
+  void _showWordDetails(Word word) {
+    final details = <String, String?>{
+      'Word Type': word.category.join(', '),
+      'Referring': word.referring.join(', '),
+      'Gender': word.genderDescriptor.join(', '),
+      'Masculine Form': word.masculine,
+      'Feminine Form': word.feminine,
+
+      // Verb conjugations
+      'yo': word.self,
+      'tú': word.otherDirect,
+      'él / ella / usted': word.otherIndirect,
+      'nosotros / nosotras': word.selfPlural,
+      'ellos / ellas / ustedes': word.othersPlural,
+
+      // Supplementary information
+      'Definition': word.definition,
+      'Learning Status': SpacedRepetition.label(word.status),
+      'Recall Accuracy': word.correctCount + word.incorrectCount == 0 ? 'Not reviewed yet' : '${(100 * word.correctCount / (word.correctCount + word.incorrectCount)).round()}%',
+      'Last Review': word.lastReviewed == null ? 'Never' : MaterialLocalizations.of(context).formatMediumDate(word.lastReviewed!.toLocal()),
+      'Review Reason': SpacedRepetition.explanation(word, context.read<WordProvider>().now),
+      'Next Review': word.nextReview == null ? 'Due now' : MaterialLocalizations.of(context).formatMediumDate(word.nextReview!.toLocal()),
+      'Correct Reviews': '${word.correctCount}',
+      'Missed Reviews': '${word.incorrectCount}',
+      'Successful Quiz Corrections': '${word.correctedCount}',
+    };
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(word.term),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'English Translation',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              Text(word.translation),
+
+              for (final detail in details.entries)
+                if (detail.value?.trim().isNotEmpty ?? false)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          detail.key,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(detail.value!),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
 
+
+  void _showError(WordProvider provider) {
+    if (!mounted || provider.error == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(provider.error!)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final filteredWords = _words.where((word) {
-      final spanish = word['spanish']!.toLowerCase();
-      final english = word['english']!.toLowerCase();
-      final query = _search.toLowerCase();
+    final provider = context.watch<WordProvider>();
+    final words = provider.words;
 
-      return spanish.contains(query) || english.contains(query);
-    }).toList();
+    final query = wordSearchKey(_search);
+
+    final filteredWords = words.where((word) {
+      if (_bin != null && word.status != _bin) return false;
+      final searchable = <String?>[
+        word.term,
+        word.translation,
+
+        // Individual translations
+        ...word.translations,
+
+        // Grammatical information
+        ...word.category,
+        ...word.referring,
+        ...word.genderDescriptor,
+
+        // Gender variations
+        word.masculine,
+        word.feminine,
+
+        // Verb conjugations
+        word.self,
+        word.otherDirect,
+        word.otherIndirect,
+        word.selfPlural,
+        word.othersPlural,
+      ];
+
+      return searchable.whereType<String>().any(
+            (value) => wordSearchKey(value).contains(query),
+      );
+    }).toList()..sort((a, b) {
+      final level = SpacedRepetition.levelOf(a).compareTo(SpacedRepetition.levelOf(b));
+      return level == 0 ? a.term.compareTo(b.term) : level;
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -258,11 +429,27 @@ Future<void> _editWord(Map<String, String> word) async {
               ),
               const SizedBox(height: 8),
               Text(
-                '${_words.length} saved words',
+                '${words.length} saved words',
                 style: const TextStyle(fontSize: 16),
               ),
               const SizedBox(height: 24),
 
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                ChoiceChip(label: Text('All (${words.length})'), selected: _bin == null,
+                  onSelected: (_) => setState(() => _bin = null)),
+                for (final bin in SpacedRepetition.levels) ChoiceChip(
+                  label: Text('${SpacedRepetition.label(bin)} (${provider.wordsInBin(bin).length})'),
+                  selected: _bin == bin, onSelected: (_) => setState(() => _bin = bin)),
+              ]),
+              if (_bin != null) Wrap(spacing: 8, children: [
+                OutlinedButton.icon(onPressed: provider.wordsInBin(_bin!).isEmpty || provider.isLoading ? null : () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => FlashcardScreen(bin: _bin))),
+                  icon: const Icon(Icons.style_outlined), label: const Text('Study this bin')),
+                OutlinedButton.icon(onPressed: provider.wordsInBin(_bin!).isEmpty || provider.isLoading ? null : () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => QuizScreen(bin: _bin))),
+                  icon: const Icon(Icons.quiz_outlined), label: const Text('Quiz this bin')),
+              ]),
+              const SizedBox(height: 12),
               // Search bar
               TextField(
                 decoration: InputDecoration(
@@ -307,7 +494,7 @@ const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: _showAddWordDialog,
+                  onPressed: provider.isLoading ? null : _showAddWordDialog,
                   icon: const Icon(Icons.add),
                   label: const Text('Add New Word'),
                 ),
@@ -327,22 +514,25 @@ const SizedBox(height: 12),
                   (word) => Card(
                     margin: const EdgeInsets.only(bottom: 12),
                     child: ListTile(
+                      onTap: () => _showWordDetails(word),
                       contentPadding: const EdgeInsets.all(16),
                       leading: const CircleAvatar(
                         child: Icon(Icons.translate),
                       ),
                       title: Text(
-                        word['spanish']!,
+                        word.term,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       
-subtitle: Text(
-  word['english']!,
-  style: const TextStyle(fontSize: 16),
-),
+subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Text(word.translation, style: const TextStyle(fontSize: 16)),
+  Text(SpacedRepetition.label(word.status), style: TextStyle(fontWeight: FontWeight.bold,
+    color: [Colors.blueGrey, Colors.orange.shade800, Colors.teal.shade700, Colors.green.shade800][SpacedRepetition.levelOf(word)])),
+  Text(SpacedRepetition.isDue(word, provider.now) ? 'Due today' : 'Next: ${MaterialLocalizations.of(context).formatMediumDate(word.nextReview!.toLocal())}'),
+]),
 
 trailing: Row(
   mainAxisSize: MainAxisSize.min,
@@ -350,14 +540,14 @@ trailing: Row(
     IconButton(
       icon: const Icon(Icons.edit_outlined),
       tooltip: 'Edit word',
-      onPressed: () {
+      onPressed: provider.isLoading ? null : () {
         _editWord(word);
       },
     ),
     IconButton(
       icon: const Icon(Icons.delete_outline),
       tooltip: 'Delete word',
-      onPressed: () {
+      onPressed: provider.isLoading ? null : () {
         _deleteWord(word);
       },
     ),

@@ -1,20 +1,15 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/word_provider.dart';
 
 class DailyWordsScreen extends StatelessWidget {
   const DailyWordsScreen({super.key});
 
-  // Sample recommendations for UI testing only.
-  static const List<Map<String, String>> dailyWords = [
-    {'spanish': 'Hola', 'english': 'Hello'},
-    {'spanish': 'Gracias', 'english': 'Thank you'},
-    {'spanish': 'Agua', 'english': 'Water'},
-    {'spanish': 'Amigo', 'english': 'Friend'},
-    {'spanish': 'Comida', 'english': 'Food'},
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<WordProvider>();
+    final dailyWords = provider.dailyWords;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -35,13 +30,18 @@ class DailyWordsScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Discover new vocabulary to expand your knowledge.',
-                style: TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
+              OutlinedButton.icon(
+                onPressed: provider.isLoading || !provider.canRefreshDailyWords
+                    ? null : provider.refreshDailyWords,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Get New Words'),
+              ),
+              const SizedBox(height: 12),
+              if (dailyWords.isEmpty) const Text('No recommendations available.'),
+              if (dailyWords.isNotEmpty && !provider.canRefreshDailyWords)
+                const Text('No other batches with unsaved words right now.'),
               // Daily vocabulary list
               for (int i = 0; i < dailyWords.length; i++)
                 Card(
@@ -52,28 +52,31 @@ class DailyWordsScreen extends StatelessWidget {
                       child: Text('${i + 1}'),
                     ),
                     title: Text(
-                      dailyWords[i]['spanish']!,
+                      dailyWords[i].term,
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                    trailing: IconButton(
+                      tooltip: provider.containsWord(dailyWords[i].term) ? 'Already saved' : 'Save word',
+                      icon: Icon(provider.containsWord(dailyWords[i].term) ? Icons.check : Icons.bookmark_add_outlined),
+                      onPressed: provider.isLoading || provider.containsWord(dailyWords[i].term) ? null : () async {
+                        if (provider.isLoading) return;
+                        await provider.addWord(dailyWords[i]);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(provider.error ?? 'Saved to vocabulary.'),
+                        ));
+                      },
+                    ),
                     subtitle: Text(
-                      dailyWords[i]['english']!,
+                      dailyWords[i].translation,
                       style: const TextStyle(fontSize: 16),
                     ),
                   ),
                 ),
 
-              const SizedBox(height: 20),
-              const Text(
-                'Sample recommendations for UI preview.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
-                ),
-              ),
             ],
           ),
         ),
