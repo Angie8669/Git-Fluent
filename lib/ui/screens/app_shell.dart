@@ -1,7 +1,5 @@
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../providers/word_provider.dart';
 
 import 'home_screen.dart';
 import 'vocabulary_screen.dart';
@@ -16,58 +14,11 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  bool _backgrounded = false;
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      _backgrounded = true;
-    }
-    if (state == AppLifecycleState.resumed && mounted) {
-      final provider = context.read<WordProvider>();
-      provider.refreshReviewClock();
-      if (_backgrounded && provider.initialized) provider.recordOpen();
-      _backgrounded = false;
-    }
-  }
-
+class _AppShellState extends State<AppShell> {
   int selectedIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<WordProvider>();
-    if (!provider.initialized) {
-      return Scaffold(
-        body: Center(
-          child: provider.error == null || provider.isLoading
-              ? const CircularProgressIndicator()
-              : Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('Could not load vocabulary: ${provider.error}', textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: provider.loadWords, child: const Text('Retry')),
-                    ],
-                  ),
-                ),
-        ),
-      );
-    }
     // Main application screens
     final screens = [
       HomeScreen(
@@ -87,19 +38,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       // Display the selected screen
       body: IndexedStack(
         index: selectedIndex,
-        // Keep Home at its current scroll position when using the demo controls.
-        // Reset study sessions whenever the simulated date/data changes.
-        children: [
-          screens.first,
-          for (var i = 1; i < screens.length; i++)
-            KeyedSubtree(key: ValueKey('${provider.sessionEpoch}-$i'), child: screens[i]),
-        ],
+        children: screens,
       ),
 
       // Main navigation bar
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
-        onDestinationSelected: provider.isLoading ? null : (index) {
+        onDestinationSelected: (index) {
           setState(() {
             selectedIndex = index;
           });
