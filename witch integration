@@ -1,0 +1,24 @@
+* [33m0f07740[m[33m ([m[1;31morigin/integration[m[33m)[m additional database info implemented into program.
+*   [33m522fc23[m Merge pull request #1 from Angie8669/quiz-self-graded
+[32m|[m[33m\[m  
+[32m|[m * [33m462e011[m Quiz: self-graded tap-to-reveal with weighted word picking
+[32m|[m[32m/[m  
+*   [33m65fd1e0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mintegration-craig[m[33m, [m[1;32mintegration[m[33m)[m Integrate frontend and backend functionality
+[34m|[m[35m\[m  
+[34m|[m * [33m0ce2bdc[m[33m ([m[1;31morigin/backend[m[33m)[m json database added
+[34m|[m * [33mac92cde[m Fixing main
+[34m|[m[34m/[m  
+[34m|[m * [33m3c7fe04[m[33m ([m[1;31morigin/front-end[m[33m)[m Quiz tab: self-graded quiz with weighted word picking
+[34m|[m * [33m8cbf757[m Add files via upload
+[34m|[m [36m|[m *   [33mbc5cc59[m[33m ([m[1;35mrefs/stash[m[33m)[m On integration: Before frontend backend integration
+[34m|[m [36m|[m[34m/[m[1;32m|[m[1;33m\[m  
+[34m|[m[34m/[m[36m|[m [1;32m|[m [1;33m|[m 
+[34m|[m [36m|[m [1;32m|[m * [33mfacaa0e[m untracked files on integration: da984f2 Made folders for organization, added word repo and provider darts to get data to and from the db, and to keep the apps in sync with data.
+[34m|[m [36m|[m * [33m7b3e655[m index on integration: da984f2 Made folders for organization, added word repo and provider darts to get data to and from the db, and to keep the apps in sync with data.
+[34m|[m [36m|[m[34m/[m  
+[34m|[m[34m/[m[36m|[m   
+* [36m|[m [33mda984f2[m[33m ([m[1;32mbackend[m[33m)[m Made folders for organization, added word repo and provider darts to get data to and from the db, and to keep the apps in sync with data.
+* [36m|[m [33md426d73[m Added word.dart that defines the word data structure and converts to and from JSON object. Dict takes it as a public dict API for its definition and returns result.
+* [36m|[m [33m2878700[m Add Flutter project files
+[36m|[m[36m/[m  
+* [33mfe61858[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m Initial commit
